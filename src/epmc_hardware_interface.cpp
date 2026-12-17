@@ -147,27 +147,41 @@ namespace epmc_hardware_interface
       controller_.disconnect();
     }
 
-    int serial_baud_rate = std::stoi(config_.serial_baud_rate.c_str());
+    int serial_baud_rate;
+    if (config_.serial_baud_rate != "") {
+      serial_baud_rate = std::stoi(config_.serial_baud_rate.c_str());
+    }
+    else {
+      serial_baud_rate = 115200;
+    }
 
-    int serial_timeout_ms = std::stoi(config_.serial_timeout_ms.c_str());
-    if (serial_timeout_ms <= 8)
-      serial_timeout_ms = 8;
+    int serial_timeout_ms;
+    if (config_.serial_timeout_ms != "") {
+      serial_timeout_ms = std::stoi(config_.serial_timeout_ms.c_str());
+      if (serial_timeout_ms <= 8) serial_timeout_ms = 8;
+    }
+    else { 
+      serial_timeout_ms = 18;
+    }
 
+    int cmd_vel_timeout_ms;
+    if (config_.cmd_vel_timeout_ms != "") {
+      serial_timeout_ms = std::stoi(config_.cmd_vel_timeout_ms.c_str());
+    }
+    else { 
+      cmd_vel_timeout_ms = 2000;
+    }
+    
     controller_.connect(config_.serial_port, serial_baud_rate, serial_timeout_ms);
+    controller_.writeSpeed(0.0, 0.0);
 
-    success = controller_.clearDataBuffer();
-
-    if (num_of_motors == 2) controller_.writeSpeed(0.0, 0.0);
-    else if (num_of_motors == 4) controller_.writeSpeed(0.0, 0.0, 0.0, 0.0);
-
-    int cmd_timeout = std::stoi(config_.cmd_vel_timeout_ms.c_str());
-    controller_.setCmdTimeout(cmd_timeout); // set motor command timeout
+    controller_.setCmdTimeout(cmd_vel_timeout_ms); // set motor command timeout
     std::tie(success, val0) = controller_.getCmdTimeout();
     if (success) {
-      cmd_timeout = val0;
-      RCLCPP_INFO(rclcpp::get_logger("EPMC_HardwareInterface"), "motor_cmd_timeout_ms: %d ms", (cmd_timeout));
+      cmd_vel_timeout_ms = val0;
+      RCLCPP_INFO(rclcpp::get_logger("EPMC_HardwareInterface"), "motor_cmd_vel_timeout_ms: %d ms", (cmd_vel_timeout_ms));
     } else {
-      RCLCPP_INFO(rclcpp::get_logger("EPMC_HardwareInterface"), "ERROR: could not read motor_cmd_timeout_ms");
+      RCLCPP_INFO(rclcpp::get_logger("EPMC_HardwareInterface"), "ERROR: could not read motor_cmd_vel_timeout_ms");
     }
 
     RCLCPP_INFO(rclcpp::get_logger("EPMC_HardwareInterface"), "EPMC Started Successfully!");
