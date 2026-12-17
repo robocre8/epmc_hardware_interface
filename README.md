@@ -55,7 +55,7 @@ This the **ROS2** Hardware Interface Package for the **`EPMC (Easy PID Motor Con
 #
 
 #### Sample robot test
- - Please check out the [**`epmc_sample_bot`**](https://github.com/robocre8/epmc_sample_bot) package to see how the EPMC is basically used in a ROS2 robot.
+ - Please check out the [**`MoboBot`**](https://github.com/robocre8/mobo_bot) package to see how the EPMC is basically used in a ROS2 robot.
 
 #
 
@@ -64,13 +64,9 @@ This the **ROS2** Hardware Interface Package for the **`EPMC (Easy PID Motor Con
 
 - check the serial port the driver is connected to:
   ```shell
-  ls /dev/ttyA* # for the 2 motor support module
+  ls /dev/ttyUSB*
   ```
-  OR
-  ```shell
-  ls /dev/ttyU* # for the 4 motor support module
-  ```
-  > you should see /dev/ttyACM0 or /dev/ttyUSB0 or ... and so on
+  > you should see /dev/ttyUSB0 or ... and so on
 
 - once you have gotten the **port**, update the **port** parameter in the **`<ros2_control>`** tag in the URDF's **`ros2_control.xacro`**
 
