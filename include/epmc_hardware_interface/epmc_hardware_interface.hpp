@@ -80,35 +80,23 @@ namespace epmc_hardware_interface
     bool success; float val0;
     std::vector<float> buffer;
 
-    int num_of_motors;
-
     Config config_;        // configuration
     Motor motor0_;      // motor0 setup
     Motor motor1_;      // motor1 setup
-    Motor motor2_;      // motor2 setup
-    Motor motor3_;      // motor3 setup
 
     bool use_motor0_ = false;
     bool use_motor1_ = false;
-    bool use_motor2_ = false;
-    bool use_motor3_ = false;
 
     // Cached state from motors
     float pos0_cache_ = 0.0;
     float pos1_cache_ = 0.0;
-    float pos2_cache_ = 0.0;
-    float pos3_cache_ = 0.0;
 
     float vel0_cache_ = 0.0;
     float vel1_cache_ = 0.0;
-    float vel2_cache_ = 0.0;
-    float vel3_cache_ = 0.0;
 
     // Cached command from ros2_control
     float cmd0_cache_ = 0.0;
     float cmd1_cache_ = 0.0;
-    float cmd2_cache_ = 0.0;
-    float cmd3_cache_ = 0.0;
   };
 
 } // namespace epmc_hardware_interface

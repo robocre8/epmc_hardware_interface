@@ -119,11 +119,6 @@ inline LibSerial::BaudRate convert_baud_rate(int baud_rate)
 namespace epmc_serial
 {
 
-enum class SupportedNumOfMotors: int {
-  TWO = 2,
-  FOUR = 4
-};
-
 class EPMCSerialClient
 {
 public:
@@ -137,7 +132,7 @@ public:
 
     void connect(const std::string& port,
                  int baudrate = 115200,
-                 int timeout_ms = 100)
+                 int timeout_ms = 18) // 50Hz default communication limit
     {
         if (serial.IsOpen())
         serial.Close();
@@ -160,7 +155,7 @@ public:
 
         for (int i = 0; i < max_attempts; ++i)
         {
-            if (confirmNumOfMotors()){
+            if (clearDataBuffer()){
               std::cout << "EPMC Connected Successfully" << std::endl;
               return;
             }
@@ -168,7 +163,7 @@ public:
         }
 
         disconnect();
-        throw std::runtime_error("EPMC supported number of motors mismatch");
+        throw std::runtime_error("Could not connect to the EPMC. unplug and reconnect");
     }
 
     void disconnect()
@@ -182,58 +177,40 @@ public:
         return serial.IsOpen();
     }
 
-    void supportedNumOfMotors(SupportedNumOfMotors supported_num_of_motors) {
-      switch (supported_num_of_motors)
-      {
-      case SupportedNumOfMotors::TWO :
-        num_of_motors = 2;
-        break;
-      
-      case SupportedNumOfMotors::FOUR :
-        num_of_motors = 4;
-        break;
-      }
-    };
-
-    /* ------------------------------------ */
-
-    bool confirmNumOfMotors()
-    {
-        bool success; float motor_num = 0.0f;
-        std::tie(success, motor_num) = read_data1(GET_NUM_OF_MOTORS);
-        return success && ((int)motor_num == num_of_motors);
-    }
-
     /* ---------- High-Level API ---------- */
 
     // Motion
-    void writeSpeed(float v0, float v1, float v2=0.0, float v3=0.0) {
-      if(num_of_motors == 2) write_data2(WRITE_VEL, v0, v1); 
-      else if(num_of_motors == 4) write_data4(WRITE_VEL, v0, v1, v2, v3); 
+    void writeSpeed(float v0, float v1) {
+      write_data2(WRITE_VEL, v0, v1); 
     }
 
-    void writePWM(float p0, float p1, float p2=0.0, float p3=0.0)   {
-      if(num_of_motors == 2) write_data2(WRITE_PWM, p0, p1);
-      else if(num_of_motors == 4) write_data4(WRITE_PWM, p0, p1, p2, p3);
+    void writePWM(float p0, float p1)   {
+      write_data2(WRITE_PWM, p0, p1);
     }
 
-    std::tuple<bool, std::vector<float>> readPos() { return _read_motor_array(READ_POS); }
-    std::tuple<bool, std::vector<float>> readVel() { return _read_motor_array(READ_VEL); }
-    std::tuple<bool, std::vector<float>> readUVel(){ return _read_motor_array(READ_UVEL); }
-    std::tuple<bool, std::vector<float>> readTVel(){ return _read_motor_array(READ_TVEL); }
+    std::tuple<bool, std::vector<float>> 
+    readPos() { 
+      return read_data2(READ_POS); 
+    }
+
+    std::tuple<bool, std::vector<float>> 
+    readVel() { 
+      return read_data2(READ_VEL);
+    }
+
+    std::tuple<bool, std::vector<float>> 
+    readUVel() { 
+      return read_data2(READ_UVEL); 
+    }
+
+    std::tuple<bool, std::vector<float>> 
+    readTVel() { 
+      return read_data2(READ_TVEL); 
+    }
 
     std::tuple<bool, std::vector<float>>
-    readMotorData() {
-      if(num_of_motors == 2){
-        return read_data4(READ_MOTOR_DATA);
-      }
-      else if(num_of_motors == 4){
-        return read_data8(READ_MOTOR_DATA);
-      }
-      else {
-        std::vector<float> values;
-        return {false, values};
-      }
+    readData() {
+      return read_data4(READ_MOTOR_DATA);
     }
 
     // PID & Control
@@ -284,7 +261,6 @@ public:
 private:
     LibSerial::SerialPort serial;
     int timeout_ms_;
-    int num_of_motors = 2;
 
     /* ---------- Packet Helpers ---------- */
 
@@ -377,16 +353,6 @@ private:
         sendPacket(cmd, payload);
     }
 
-    void write_data4(uint8_t cmd, float a, float b, float c, float d)
-    {
-        std::vector<uint8_t> payload(4 * sizeof(float));
-        std::memcpy(&payload[0], &a, sizeof(float));
-        std::memcpy(&payload[4], &b, sizeof(float));
-        std::memcpy(&payload[8], &c, sizeof(float));
-        std::memcpy(&payload[12], &d, sizeof(float));
-        sendPacket(cmd, payload);
-    }
-
     std::tuple<bool, float>
     read_data1(uint8_t cmd, uint8_t pos = 0)
     {
@@ -423,37 +389,6 @@ private:
         value[2] = round_to_dp(vals[2],4);
         value[3] = round_to_dp(vals[3],4);
         return {ok, value};
-    }
-
-    std::tuple<bool, std::vector<float>>
-    read_data8(uint8_t cmd)
-    {
-        sendPacket(cmd);
-        auto [ok, vals] = readFloats(8);
-        std::vector<float> value(8);
-        value[0] = round_to_dp(vals[0],4);
-        value[1] = round_to_dp(vals[1],4);
-        value[2] = round_to_dp(vals[2],4);
-        value[3] = round_to_dp(vals[3],4);
-        value[4] = round_to_dp(vals[4],4);
-        value[5] = round_to_dp(vals[5],4);
-        value[6] = round_to_dp(vals[6],4);
-        value[7] = round_to_dp(vals[7],4);
-        return {ok, value};
-    }
-
-    std::tuple<bool, std::vector<float>>
-    _read_motor_array(uint8_t cmd){
-      if(num_of_motors == 2){
-        return read_data2(cmd);
-      }
-      else if(num_of_motors == 4){
-        return read_data4(cmd);
-      }
-      else {
-        std::vector<float> values;
-        return {false, values};
-      }
     }
 };
 
